@@ -1,6 +1,6 @@
 use itertools::Itertools;
 
-fn solve(input: &str) -> usize {
+pub fn solve(input: &str) -> usize {
     input
         .lines()
         .map(|i| i.parse::<usize>().unwrap())
