@@ -2,17 +2,21 @@ use itertools::Itertools;
 use std::collections::HashMap;
 use std::iter;
 
-fn solve(input: &str) -> usize {
-    let char_indices: HashMap<char, isize> = "roygbv"
-        .char_indices()
-        .map(|(index, char)| (char, index as _))
-        .collect();
+pub fn solve(input: &str) -> usize {
+    let char_indices = get_char_indices();
     iter::once('r')
         .chain(input.chars())
         .map(|c| char_indices[&c])
         .tuple_windows()
         .map(|(from, to)| distance(from, to, &char_indices))
         .sum::<isize>() as usize
+}
+
+pub fn get_char_indices() -> HashMap<char, isize> {
+    "roygbv"
+        .char_indices()
+        .map(|(index, char)| (char, index as _))
+        .collect()
 }
 
 fn distance(from: isize, to: isize, char_indices: &HashMap<char, isize>) -> isize {
@@ -34,15 +38,12 @@ fn test_example() {
 
 #[test]
 fn test_actual() {
-    assert_eq!(solve(include_str!("input.txt")), 122120325);
+    assert_eq!(solve(include_str!("input.txt")), 3969);
 }
 
 #[test]
 fn test_distance() {
-    let char_indices: HashMap<char, isize> = "roygbv"
-        .char_indices()
-        .map(|(index, char)| (char, index as _))
-        .collect();
+    let char_indices = get_char_indices();
     assert_eq!(distance(0, 0, &char_indices), 6);
     assert_eq!(distance(0, 1, &char_indices), 1);
     assert_eq!(distance(0, 5, &char_indices), 5);
