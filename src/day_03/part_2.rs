@@ -9,8 +9,6 @@ fn solve(input: &str) -> usize {
     let width = map[0].len();
     let height = map.len();
 
-    let mut squares = 0;
-
     let rotate = |from: (usize, usize), dy: usize, dx: usize| -> Option<(usize, usize)> {
         let res = (from.0 + dx, from.1.checked_sub(dy)?);
         if res.0 < height && res.1 < width {
@@ -20,35 +18,29 @@ fn solve(input: &str) -> usize {
         }
     };
 
-    for anchor in (0..height - 1).cartesian_product(0..width - 1) {
-        if map[anchor.0][anchor.1] {
-            for pivot in (anchor.0..height).cartesian_product(anchor.1 + 1..width) {
-                if map[pivot.0][pivot.1] {
+    (0..height - 1)
+        .cartesian_product(0..width - 1)
+        .filter(|anchor| map[anchor.0][anchor.1])
+        .flat_map(|anchor| {
+            (anchor.0..height)
+                .cartesian_product(anchor.1 + 1..width)
+                .filter(|pivot| map[pivot.0][pivot.1])
+                .map(move |pivot| {
                     let dy = pivot.0 - anchor.0;
                     let dx = pivot.1 - anchor.1;
 
-                    match (rotate(pivot, dy, dx), rotate(anchor, dy, dx)) {
-                        (Some(c), Some(d)) => {
-                            if map[c.0][c.1] && map[d.0][d.1] {
-                                #[cfg(debug_assertions)]
-                                print_map([anchor, pivot, c, d], height, width);
-                                squares += 1
-                            }
-                        }
-                        _ => {}
-                    };
-                }
-            }
-        }
-    }
-
-    squares
+                    (rotate(pivot, dy, dx), rotate(anchor, dy, dx))
+                })
+                .filter_map(|(c, d)| match (c, d) {
+                    (Some(c), Some(d)) if map[c.0][c.1] && map[d.0][d.1] => Some(()),
+                    _ => None,
+                })
+        })
+        .count()
 }
 
 #[cfg(debug_assertions)]
 fn print_map(points: [(usize, usize); 4], height: usize, width: usize) {
-    dbg!(height, width);
-    dbg!(points);
     for y in 0..height {
         println!(
             "{}",
