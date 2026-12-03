@@ -11,50 +11,32 @@ fn solve(input: &str) -> usize {
 
     let mut squares = 0;
 
-    let is_tree = |from_y: usize, from_x: usize, dy: isize, dx: isize| -> bool {
-        let from_x = from_x as isize;
-        let from_y = from_y as isize;
-        let width = width as isize;
-        let height = height as isize;
-
-        let y = from_y + dy;
-        let x = from_x + dx;
-
-        y >= 0
-            && x >= 0
-            && y < height
-            && x < width
-            && map.get(y as usize).and_then(|row| row.get(x as usize)) == Some(&true)
+    let rotate = |from: (usize, usize), dy: usize, dx: usize| -> Option<(usize, usize)> {
+        let res = (from.0 + dx, from.1.checked_sub(dy)?);
+        if res.0 < height && res.1 < width {
+            Some(res)
+        } else {
+            None
+        }
     };
 
-    for anchor_y in 0..height - 1 {
-        for anchor_x in 0..width - 1 {
-            if map[anchor_y][anchor_x] {
-                for pivot_y in anchor_y..height {
-                    for pivot_x in anchor_x + 1..width {
-                        if map[pivot_y][pivot_x] {
-                            let dy = (pivot_y - anchor_y) as isize;
-                            let dx = (pivot_x - anchor_x) as isize;
+    for anchor in (0..height - 1).cartesian_product(0..width - 1) {
+        if map[anchor.0][anchor.1] {
+            for pivot in (anchor.0..height).cartesian_product(anchor.1 + 1..width) {
+                if map[pivot.0][pivot.1] {
+                    let dy = pivot.0 - anchor.0;
+                    let dx = pivot.1 - anchor.1;
 
-                            if is_tree(pivot_y, pivot_x, dx, -dy)
-                                && is_tree(anchor_y, anchor_x, dx, -dy)
-                            {
+                    match (rotate(pivot, dy, dx), rotate(anchor, dy, dx)) {
+                        (Some(c), Some(d)) => {
+                            if map[c.0][c.1] && map[d.0][d.1] {
                                 #[cfg(debug_assertions)]
-                                print_map(
-                                    [
-                                        (anchor_y, anchor_x),
-                                        (pivot_y, pivot_x),
-                                        (pivot_y + (dx as usize), (pivot_x as isize - dy) as usize),
-                                        (anchor_y + (dx as usize), (anchor_x as isize - dy) as
-                                            usize),
-                                    ],
-                                    height,
-                                    width,
-                                );
+                                print_map([anchor, pivot, c, d], height, width);
                                 squares += 1
                             }
                         }
-                    }
+                        _ => {}
+                    };
                 }
             }
         }
@@ -84,16 +66,16 @@ pub fn print_answer() {
 
 #[test]
 fn test_example() {
-        assert_eq!(
-            solve(
-                "#...#
-    .....
-    .....
-    .....
-    #...#"
-            ),
-            1
-        );
+    assert_eq!(
+        solve(
+            "#...#
+.....
+.....
+.....
+#...#"
+        ),
+        1
+    );
     assert_eq!(
         solve(
             ".#...
