@@ -1,5 +1,4 @@
 use itertools::Itertools;
-use std::collections::HashSet;
 
 pub fn solve(input: &str) -> usize {
     input
@@ -8,15 +7,15 @@ pub fn solve(input: &str) -> usize {
             (1..line.len())
                 .find(|&substring_len| {
                     (0..substring_len).all(|char_index_in_substring| {
-                        let potential_chars_for_index = line
-                            .chars()
+                        line.chars()
                             .chunks(substring_len)
                             .into_iter()
-                            .map(|mut chunk| chunk.nth(char_index_in_substring).unwrap_or('?'))
-                            .collect::<HashSet<char>>();
-                        potential_chars_for_index.len() == 1
-                            || potential_chars_for_index.len() == 2
-                                && potential_chars_for_index.contains(&'?')
+                            .filter_map(|mut chunk| {
+                                chunk.nth(char_index_in_substring).filter(|char| *char != '?')
+                            })
+                            .unique()
+                            .count()
+                            <= 1
                     })
                 })
                 .unwrap_or(line.len())
