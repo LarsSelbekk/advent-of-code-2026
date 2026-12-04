@@ -1,6 +1,5 @@
 use itertools::Itertools;
 use std::collections::HashSet;
-use std::iter;
 
 pub fn solve(input: &str) -> usize {
     input
