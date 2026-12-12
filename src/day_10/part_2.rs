@@ -1,9 +1,8 @@
 use itertools::Itertools;
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap, HashSet};
-use std::{assert_matches, iter};
+use std::collections::{BinaryHeap, HashSet};
 
-const SQUARE_NEIGHBORS: [(isize, isize); 4] = [(0, 1), (1, 0), (0, -1), (-1, 0)];
+const SQUARE_NEIGHBORS: [(i8, i8); 4] = [(0, 1), (1, 0), (0, -1), (-1, 0)];
 
 pub fn solve(input: &str) -> usize {
     let mut lines = input.lines();
@@ -17,39 +16,27 @@ pub fn solve(input: &str) -> usize {
         let height = board.len();
         let width = board[0].len();
 
-        let start_poses = (0..height)
-            .cartesian_product(0..width)
-            .filter(|&(y, x)| board[y][x] == '@')
+        let start_poses = (0..height as u8)
+            .cartesian_product(0..width as u8)
+            .filter(|&(y, x)| board[y as usize][x as usize] == '@')
             .collect_vec();
 
-        let mut queue = BinaryHeap::from([(Reverse(0), start_poses.clone())]);
+        let mut queue = BinaryHeap::from([(
+            Reverse(heuristic(&board, &start_poses)),
+            Reverse(0),
+            start_poses.clone(),
+        )]);
         let mut visited = HashSet::from([start_poses.clone()]);
-        // let mut shortest_parent = HashMap::<usize, usize>::new();
 
         loop {
-            let (Reverse(steps), robot_poses) = queue.pop().unwrap();
-            // dbg!(steps, &robot_poses);
+            let (_, Reverse(steps), robot_poses) = queue.pop().unwrap();
             if is_goal_state(&robot_poses, &board) {
                 product *= steps;
 
                 dbg!(steps);
-                /*
-                dbg!(steps, to_robot_poses(node, height, width, num_robots),);
-                let maps = iter::successors(Some(node), |node| shortest_parent.get(node).copied())
-                    .map(|node| to_robot_poses(node, height, width, num_robots))
-                    .map(|robot_poses| print_board(&board, &robot_poses))
-                    .collect_vec()
-                    .into_iter()
-                    .rev()
-                    .collect_vec();
-                for map in maps {
-                    println!("{}", map);
-                    println!();
-                } */
                 break;
             }
 
-            // let robot_poses = to_robot_poses(node, height, width, num_robots);
             let valid_moves = SQUARE_NEIGHBORS
                 .iter()
                 .map(|&dir| {
@@ -58,7 +45,10 @@ pub fn solve(input: &str) -> usize {
                         .map(|robot_pos| {
                             let next_pos = tup_add(*robot_pos, dir);
                             if let Some(next_pos) = next_pos
-                                && matches!(board[next_pos.0][next_pos.1], '.' | '@' | 'S')
+                                && matches!(
+                                    board[next_pos.0 as usize][next_pos.1 as usize],
+                                    '.' | '@' | 'S'
+                                )
                             {
                                 next_pos
                             } else {
@@ -67,17 +57,17 @@ pub fn solve(input: &str) -> usize {
                         })
                         .collect_vec()
                 })
-                // .map(|robot_poses| to_node_id(&robot_poses, height, width))
                 .filter(|robot_poses| !visited.contains(robot_poses))
                 .collect_vec();
 
             visited.extend(valid_moves.clone());
-            queue.extend(
-                valid_moves
-                    .iter()
-                    .map(|robot_poses| (Reverse(steps + 1), robot_poses.clone())),
-            );
-            // shortest_parent.extend(valid_moves.iter().map(|new_node_id| (*new_node_id, node)));
+            queue.extend(valid_moves.iter().map(|robot_poses| {
+                (
+                    Reverse(steps + 1 + heuristic(&board, robot_poses)),
+                    Reverse(steps + 1),
+                    robot_poses.clone(),
+                )
+            }));
         }
 
         if lines.next().is_none() {
@@ -87,76 +77,51 @@ pub fn solve(input: &str) -> usize {
     product
 }
 
-fn print_board(board: &Vec<Vec<char>>, robot_poses: &Vec<(usize, usize)>) -> String {
-    board
+fn heuristic(board: &Vec<Vec<char>>, robot_poses: &Vec<(u8, u8)>) -> usize {
+    robot_poses
         .iter()
-        .enumerate()
-        .map(|(y, row)| {
-            row.iter()
-                .enumerate()
-                .map(|(x, &square)| {
-                    if robot_poses.contains(&(y, x)) {
-                        '@'
-                    } else if square == '@' {
-                        '.'
-                    } else {
-                        square
-                    }
-                })
-                .collect::<String>()
-        })
-        .join("\n")
+        .map(|robot_pos| distance_to_goal(board, *robot_pos))
+        .max()
+        .unwrap()
 }
 
-fn tup_add(a: (usize, usize), b: (isize, isize)) -> Option<(usize, usize)> {
+fn distance_to_goal(board: &Vec<Vec<char>>, robot_pos: (u8, u8)) -> usize {
+    let mut queue = BinaryHeap::from([(Reverse(0), robot_pos)]);
+    let mut visited = HashSet::from([robot_pos]);
+
+    while let Some((Reverse(steps), robot_pos)) = queue.pop() {
+        if board[robot_pos.0 as usize][robot_pos.1 as usize] == 'S' {
+            return steps;
+        }
+
+        let valid_moves = SQUARE_NEIGHBORS
+            .iter()
+            .filter_map(|&dir| {
+                tup_add(robot_pos, dir)
+                    .filter(|next_pos| matches!(board[next_pos.0 as usize][next_pos.1 as usize], '.' |
+                        '@' | 'S'))
+            })
+            .filter(|robot_pos| !visited.contains(robot_pos))
+            .collect_vec();
+        visited.extend(valid_moves.clone());
+        queue.extend(
+            valid_moves
+                .into_iter()
+                .map(|robot_pos| (Reverse(steps + 1), robot_pos)),
+        );
+    }
+
+    panic!()
+}
+
+fn tup_add(a: (u8, u8), b: (i8, i8)) -> Option<(u8, u8)> {
     Some((a.0.checked_add_signed(b.0)?, a.1.checked_add_signed(b.1)?))
 }
 
-fn is_goal_state(robot_poses: &Vec<(usize, usize)>, board: &Vec<Vec<char>>) -> bool {
+fn is_goal_state(robot_poses: &Vec<(u8, u8)>, board: &Vec<Vec<char>>) -> bool {
     robot_poses
         .iter()
-        .all(|robot_pos| board[robot_pos.0][robot_pos.1] == 'S')
-}
-
-fn to_node_id(robot_poses: &Vec<(usize, usize)>, height: usize, width: usize) -> usize {
-    robot_poses
-        .iter()
-        .enumerate()
-        .map(|(i, (y, x))| (width * height).pow(i as u32) * (width * y + x))
-        .sum()
-}
-
-fn to_robot_poses(
-    node_id: usize,
-    height: usize,
-    width: usize,
-    num_robots: usize,
-) -> Vec<(usize, usize)> {
-    let size = width * height;
-    (0..num_robots)
-        .map(|i| node_id / (size.pow(i as u32)) % size)
-        .map(|coord| (coord / width, coord % width))
-        .collect_vec()
-}
-
-#[test]
-fn test_node_id() {
-    assert_eq!(to_node_id(&vec![(1, 1)], 4, 5), 1 * 5 + 1);
-    assert_eq!(
-        to_node_id(&vec![(1, 1), (3, 2), (3, 7)], 4, 5),
-        1 * 5 + 1 + 20 * (3 * 5 + 2) + 20 * 20 * (3 * 5 + 7)
-    );
-
-    assert_matches!(to_robot_poses(1 * 5 + 1, 4, 5, 1).as_slice(), &[(1, 1)]);
-    assert_eq!(
-        to_robot_poses(
-            1 * 5 + 1 + 20 * (3 * 5 + 2) + 20 * 20 * (3 * 5 + 1),
-            4,
-            5,
-            3
-        ),
-        &[(1, 1), (3, 2), (3, 1)]
-    );
+        .all(|robot_pos| board[robot_pos.0 as usize][robot_pos.1 as usize] == 'S')
 }
 
 #[allow(unused)]
@@ -200,5 +165,5 @@ fn test_example() {
 
 #[test]
 fn test_actual() {
-    assert_eq!(solve(include_str!("input.txt")), 36443889664);
+    assert_eq!(solve(include_str!("input.txt")), 735664800);
 }
